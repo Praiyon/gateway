@@ -1,22 +1,16 @@
 package project.SignupManager.Entity;
 
-import jakarta.persistence.*;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.Date;
 
-@Entity
 public class VerificationToken {
      private static final int EXPIRATION = 60 * 24;
 
-     @Id
-     @GeneratedValue(strategy = GenerationType.AUTO)
      private Long id;
 
      private String token;
 
-     @OneToOne(targetEntity = ApplicationUser.class, fetch = FetchType.EAGER)
-     @JoinColumn(nullable = false, name = "username")
      private ApplicationUser user;
 
      private Date expiryDate;
