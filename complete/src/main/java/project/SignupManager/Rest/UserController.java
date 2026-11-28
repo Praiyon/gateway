@@ -5,9 +5,10 @@ import project.SignupManager.DAO.VerificationDAO;
 import project.SignupManager.Entity.ApplicationUser;
 import project.SignupManager.Entity.VerificationToken;
 import project.SignupManager.Manager.UserRepositoryManager;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-import javax.xml.bind.ValidationException;
 import java.util.Calendar;
 
 @RestController
@@ -29,7 +30,7 @@ public class UserController {
      @PostMapping("/user")
      public ApplicationUser signUp(@RequestBody ApplicationUser user) throws Exception {
           if(userDAO.findByUsername(user.getUsername()) != null){
-               throw new ValidationException("Username: " +
+               throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username: " +
                        user.getUsername() + " already exists");
           }
           userRepositoryManager.setToken(user);
@@ -42,14 +43,14 @@ public class UserController {
 
           VerificationToken verificationToken = verificationDAO.findByToken(token);
           if (verificationToken == null) {
-               throw new ValidationException("Invalid token");
+               throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid token");
           }
 
           ApplicationUser user = verificationToken.getUser();
           Calendar cal = Calendar.getInstance();
           if ((verificationToken.getExpiryDate().getTime() - cal.getTime().getTime()) <= 0) {
                verificationDAO.delete(verificationToken);
-               throw new ValidationException("Your token has timed out");
+               throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your token has timed out");
 
           }
           user.setEnabled(true);
