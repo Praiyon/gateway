@@ -1,6 +1,6 @@
 package project.SignupManager.Entity;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Entity
 public class ApplicationUser {

@@ -1,6 +1,6 @@
 package project.SignupManager.Entity;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.Date;
