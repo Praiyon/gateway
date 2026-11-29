@@ -1,22 +1,11 @@
 package project.SignupManager.Entity;
 
-import jakarta.persistence.*;
-
-@Entity
+/** A user account, identified by its username. Deliberately free of any database annotations. */
 public class ApplicationUser {
-     @Id
-     @GeneratedValue(strategy = GenerationType.IDENTITY)
-     private long id;
      private String username;
      private String password;
      private String email;
-
-     @Column(name = "enabled")
      private boolean enabled;
-
-     public long getId() {
-          return id;
-     }
 
      public String getUsername() {
           return username;
@@ -32,10 +21,6 @@ public class ApplicationUser {
 
      public void setPassword(String password) {
           this.password = password;
-     }
-
-     public void setId(long id) {
-          this.id = id;
      }
 
      public boolean isEnabled() {
