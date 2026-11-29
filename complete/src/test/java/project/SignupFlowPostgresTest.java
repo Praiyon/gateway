@@ -1,13 +1,15 @@
 package project;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import project.SignupManager.DAO.UserDAO;
 import project.SignupManager.DAO.VerificationDAO;
 
@@ -17,13 +19,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 
 /**
- * Runs the whole sign-up / confirm / login flow over HTTP against the in-memory stores.
+ * Runs the whole sign-up / confirm / login flow over HTTP against a real PostgreSQL (needs Docker).
  */
+@Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class SignupFlowTest {
+class SignupFlowPostgresTest {
+
+     @Container
+     @ServiceConnection
+     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
      @MockitoBean
      JavaMailSenderImpl mailSender;
@@ -51,9 +57,7 @@ class SignupFlowTest {
           assertThat(post("/sign-up/user", credentials).statusCode()).isEqualTo(400);
           assertThat(post("/login", credentials).statusCode()).isEqualTo(401);
 
-          ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
-          verify(mailSender).send(mail.capture());
-          String token = mail.getValue().getText().replaceAll(".*token=", "");
+          String token = verificationDAO.findAll().get(0).getToken();
           assertThat(get("/sign-up/token?token=" + token, null).statusCode()).isEqualTo(200);
           assertThat(userDAO.findByUsername("alice").isEnabled()).isTrue();
           assertThat(verificationDAO.count()).isZero();

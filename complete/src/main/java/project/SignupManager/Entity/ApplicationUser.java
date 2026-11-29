@@ -1,11 +1,17 @@
 package project.SignupManager.Entity;
 
+import jakarta.persistence.*;
+
+@Entity
 public class ApplicationUser {
+     @Id
+     @GeneratedValue(strategy = GenerationType.IDENTITY)
      private long id;
      private String username;
      private String password;
      private String email;
 
+     @Column(name = "enabled")
      private boolean enabled;
 
      public long getId() {
