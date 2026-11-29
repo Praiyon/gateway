@@ -1,27 +1,27 @@
 package project;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import project.SignupManager.DAO.UserDAO;
-import project.SignupManager.DAO.VerificationDAO;
+import project.SignupManager.DAO.UserStore;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Runs the whole sign-up / confirm / login flow over HTTP against a real PostgreSQL (needs Docker).
+ * Runs sign-up and JWT verification over HTTP against a real PostgreSQL (needs Docker).
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -31,41 +31,33 @@ class SignupFlowPostgresTest {
      @ServiceConnection
      static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
-     @MockitoBean
-     JavaMailSenderImpl mailSender;
-
      @Value("${local.server.port}")
      int port;
 
-     @Autowired
-     UserDAO userDAO;
+     @Value("${jwt.secret}")
+     String jwtSecret;
 
      @Autowired
-     VerificationDAO verificationDAO;
+     UserStore userStore;
 
      private final HttpClient client = HttpClient.newHttpClient();
 
      @Test
-     void signUpConfirmLoginAndCallProtectedEndpoint() throws Exception {
+     void signUpAndCallProtectedEndpoint() throws Exception {
           String credentials = "{\"username\":\"alice\",\"password\":\"s3cret\",\"email\":\"alice@example.com\"}";
 
           assertThat(post("/sign-up/user", credentials).statusCode()).isEqualTo(200);
-          assertThat(userDAO.findByUsername("alice").isEnabled()).isFalse();
-          assertThat(userDAO.findByUsername("alice").getPassword()).startsWith("$2");
+          assertThat(userStore.findByUsername("alice").orElseThrow().isEnabled()).isTrue();
+          assertThat(userStore.findByUsername("alice").orElseThrow().getPassword()).startsWith("$2");
 
-          // duplicate usernames are rejected, unconfirmed users cannot log in
+          // duplicate usernames are rejected, and there is no login endpoint
           assertThat(post("/sign-up/user", credentials).statusCode()).isEqualTo(400);
-          assertThat(post("/login", credentials).statusCode()).isEqualTo(401);
+          assertThat(post("/login", credentials).statusCode()).isEqualTo(403);
 
-          String token = verificationDAO.findAll().get(0).getToken();
-          assertThat(get("/sign-up/token?token=" + token, null).statusCode()).isEqualTo(200);
-          assertThat(userDAO.findByUsername("alice").isEnabled()).isTrue();
-          assertThat(verificationDAO.count()).isZero();
-
-          HttpResponse<String> login = post("/login", credentials);
-          assertThat(login.statusCode()).isEqualTo(200);
-          String bearer = login.headers().firstValue("Authorization").orElseThrow();
-          assertThat(bearer).startsWith("Bearer ");
+          // the service no longer issues tokens, but still accepts ones signed with jwt.secret
+          String bearer = "Bearer " + Jwts.builder().subject("alice")
+                  .signWith(Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS512)
+                  .compact();
 
           // no handler is mapped here: 403 means rejected by security, 404 means the JWT was accepted
           assertThat(get("/protected", null).statusCode()).isEqualTo(403);
