@@ -25,20 +25,21 @@ import static project.SignupManager.Security.SecurityConstants.*;
 @EnableWebSecurity
 public class WebSecurity {
 
-     // There is no login endpoint: this service does not issue JWTs, it only verifies
-     // ones signed with jwt.secret.
+     // Signs the JWTs issued by LoginController and verifies them on every other request.
      @Bean
-     SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                             @Value("${jwt.secret}") String jwtSecret) throws Exception {
-          SecretKey jwtKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+     SecretKey jwtKey(@Value("${jwt.secret}") String jwtSecret) {
+          return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+     }
 
+     @Bean
+     SecurityFilterChain securityFilterChain(HttpSecurity http, SecretKey jwtKey) throws Exception {
           http.cors(Customizer.withDefaults())
                   .csrf(csrf -> csrf.disable())
                   .authorizeHttpRequests(auth -> auth
                           // let error responses (400, 404, ...) through instead of masking them as 403
                           .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                           .requestMatchers(HttpMethod.GET, CUSTOMER_URL, GREETING).permitAll()
-                          .requestMatchers(HttpMethod.POST, SIGN_UP_URL).permitAll()
+                          .requestMatchers(HttpMethod.POST, SIGN_UP_URL, LOGIN_URL).permitAll()
                           .anyRequest().authenticated())
                   .addFilterBefore(new JWTAuthorizationFilter(jwtKey), UsernamePasswordAuthenticationFilter.class)
                   // this disables session creation on Spring Security

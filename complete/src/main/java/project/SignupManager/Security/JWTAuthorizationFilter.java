@@ -1,5 +1,6 @@
 package project.SignupManager.Security;
 
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,9 +33,11 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
                return;
           }
 
-          UsernamePasswordAuthenticationToken authentication = getAuthentication(req);
-
-          SecurityContextHolder.getContext().setAuthentication(authentication);
+          try {
+               SecurityContextHolder.getContext().setAuthentication(getAuthentication(req));
+          } catch (JwtException e) {
+               // expired, malformed or wrongly signed: carry on unauthenticated
+          }
           chain.doFilter(req, res);
      }
 
