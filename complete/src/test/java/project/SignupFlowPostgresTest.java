@@ -64,6 +64,17 @@ class SignupFlowPostgresTest {
           assertThat(get("/protected", bearer).statusCode()).isEqualTo(404);
      }
 
+     @Test
+     void healthCheckIsPublicAndTheOnlyActuatorEndpoint() throws Exception {
+          HttpResponse<String> health = get("/actuator/health", null);
+          assertThat(health.statusCode()).isEqualTo(200);
+          // overall status only: no per-component details for anonymous callers
+          assertThat(health.body()).contains("\"status\":\"UP\"").doesNotContain("components", "details");
+
+          assertThat(get("/actuator/env", null).statusCode()).isEqualTo(403);
+          assertThat(get("/actuator/health/db", null).statusCode()).isEqualTo(403);
+     }
+
      private HttpResponse<String> post(String path, String json) throws Exception {
           return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                   .header("Content-Type", "application/json")

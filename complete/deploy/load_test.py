@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Sends requests to the server at a fixed rate and reports any that fail.
 
-    deploy/load_test.py <host> [--rate 1] [--duration 30] [--path /protected] [--expect 403]
+    deploy/load_test.py <host> [--rate 1] [--duration 30] [--path /actuator/health] [--expect 200]
     deploy/load_test.py <host> --signup [--rate 1] [--duration 30]
 
 Requests are sent on schedule whether or not earlier ones have returned, so an outage
 shows up as failures rather than as a slower test. Exits non-zero if any request fails.
 Uses only the standard library.
 
-The default target is an unauthenticated request to a protected path: the app itself
-answers 403, so a 403 means the app is up and responding.
+The default target is the public health check, which returns 200 only when the app is
+up and can reach its database.
 
 With --signup every request creates a new account (POST /sign-up/user, expecting 200),
 named <prefix>-<n>. The prefix is printed at the end so the accounts can be counted and
@@ -57,8 +57,8 @@ def main():
     parser.add_argument("host", help="server address, optionally host:port")
     parser.add_argument("--rate", type=float, default=1, help="requests per second (default 1)")
     parser.add_argument("--duration", type=float, default=30, help="seconds to run (default 30)")
-    parser.add_argument("--path", default="/protected")
-    parser.add_argument("--expect", type=int, default=403, help="status that counts as success")
+    parser.add_argument("--path", default="/actuator/health")
+    parser.add_argument("--expect", type=int, default=200, help="status that counts as success")
     parser.add_argument("--signup", action="store_true",
                         help="create a new account per request instead of using --path/--expect")
     parser.add_argument("--timeout", type=float, default=5, help="per-request timeout in seconds")

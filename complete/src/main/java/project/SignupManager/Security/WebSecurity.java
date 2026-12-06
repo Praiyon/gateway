@@ -37,7 +37,7 @@ public class WebSecurity {
                   .authorizeHttpRequests(auth -> auth
                           // let error responses (400, 404, ...) through instead of masking them as 403
                           .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                          .requestMatchers(HttpMethod.GET, CUSTOMER_URL, GREETING).permitAll()
+                          .requestMatchers(HttpMethod.GET, CUSTOMER_URL, GREETING, HEALTH_URL).permitAll()
                           .requestMatchers(HttpMethod.POST, SIGN_UP_URL).permitAll()
                           .anyRequest().authenticated())
                   .addFilterBefore(new JWTAuthorizationFilter(jwtKey), UsernamePasswordAuthenticationFilter.class)
