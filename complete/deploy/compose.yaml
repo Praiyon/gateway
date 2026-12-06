@@ -1,6 +1,35 @@
-# The app and its PostgreSQL on one small server. DB_PASSWORD and JWT_SECRET come from
-# the .env file next to this one, which deploy.sh generates on the server on first deploy.
+# A proxy on port 80, two app slots (blue and green) of which one is live, and PostgreSQL.
+# deploy.py starts the idle slot and points the proxy at it once it is healthy.
+# DB_PASSWORD and JWT_SECRET come from the .env file next to this one.
+
+x-app: &app
+  restart: unless-stopped
+  stop_grace_period: 40s   # longer than the app's 30 second graceful shutdown
+  environment:
+    DB_URL: jdbc:postgresql://db:5432/gateway
+    DB_USERNAME: postgres
+    DB_PASSWORD: ${DB_PASSWORD:?}
+    JWT_SECRET: ${JWT_SECRET:?}
+    # Two slots run at once during a deploy, so each JVM is kept small.
+    JAVA_TOOL_OPTIONS: -Xmx192m -XX:+UseSerialGC -XX:ReservedCodeCacheSize=64m -Xss512k
+
 services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./caddy:/etc/caddy   # deploy.py writes the Caddyfile here
+
+  app-blue:
+    <<: *app
+    build: ./blue
+
+  app-green:
+    <<: *app
+    build: ./green
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -13,22 +42,6 @@ services:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "gateway"]
       interval: 5s
       retries: 12
-
-  app:
-    build: .
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DB_URL: jdbc:postgresql://db:5432/gateway
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${DB_PASSWORD:?}
-      JWT_SECRET: ${JWT_SECRET:?}
-      # Sized for a 1 GB instance that also runs PostgreSQL.
-      JAVA_TOOL_OPTIONS: -Xmx384m
-    ports:
-      - "${HTTP_PORT:-80}:8080"
 
 volumes:
   db-data:
