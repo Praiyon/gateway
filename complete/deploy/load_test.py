@@ -6,6 +6,7 @@
 
 Requests are sent on schedule whether or not earlier ones have returned, so an outage
 shows up as failures rather than as a slower test. Exits non-zero if any request fails.
+Ctrl+C stops it early and still prints the summary.
 Uses only the standard library.
 
 The default target is the public health check, which returns 200 only when the app is
@@ -28,7 +29,7 @@ from datetime import datetime
 
 def send(host, path, expect, timeout, results, signup_username=None):
     started = time.monotonic()
-    status, version, error = None, "", ""
+    status, slot, error = None, "", ""
     try:
         conn = http.client.HTTPConnection(host, timeout=timeout)
         if signup_username:
@@ -41,7 +42,8 @@ def send(host, path, expect, timeout, results, signup_username=None):
         response = conn.getresponse()
         response.read()
         status = response.status
-        version = response.getheader("X-App-Version", "")
+        # set by the proxy: which app slot (blue or green) answered
+        slot = response.getheader("X-Slot", "")
         conn.close()
     except Exception as e:  # connection refused, reset, timeout, ...
         error = type(e).__name__
@@ -49,7 +51,7 @@ def send(host, path, expect, timeout, results, signup_username=None):
     ok = status == expect
     results.append((ok, ms))
     print(f"{datetime.now():%H:%M:%S.%f}"[:-3],
-          "ok  " if ok else "FAIL", status or error, f"{ms:.0f}ms", version, flush=True)
+          "ok  " if ok else "FAIL", status or error, f"{ms:.0f}ms", slot, flush=True)
 
 
 def main():
@@ -70,17 +72,22 @@ def main():
     results, threads = [], []
     total = int(args.rate * args.duration)
     start = time.monotonic()
-    for n in range(total):
-        delay = start + n / args.rate - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        thread = threading.Thread(target=send,
-                                  args=(args.host, args.path, expect, args.timeout, results,
-                                        f"{prefix}-{n}" if args.signup else None))
-        thread.start()
-        threads.append(thread)
+    try:
+        for n in range(total):
+            delay = start + n / args.rate - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            thread = threading.Thread(target=send,
+                                      args=(args.host, args.path, expect, args.timeout, results,
+                                            f"{prefix}-{n}" if args.signup else None))
+            thread.start()
+            threads.append(thread)
+    except KeyboardInterrupt:
+        pass  # Ctrl+C: stop sending and report on what was sent
     for thread in threads:
         thread.join()
+    if not results:
+        sys.exit(1)
 
     failed = sum(1 for ok, _ in results if not ok)
     times = sorted(ms for _, ms in results)
