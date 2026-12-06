@@ -1,4 +1,4 @@
-# Runs the jar built by deploy.sh; nothing is compiled on the server.
+# Runs the jar built by deploy.py; nothing is compiled on the server.
 FROM eclipse-temurin:25-jre
 RUN useradd --system app
 USER app
