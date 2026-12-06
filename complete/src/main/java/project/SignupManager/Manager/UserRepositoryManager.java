@@ -4,8 +4,6 @@ import project.SignupManager.DAO.UserStore;
 import project.SignupManager.Entity.ApplicationUser;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-import java.util.Optional;
-
 public class UserRepositoryManager {
      private UserStore userStore;
      private BCryptPasswordEncoder bCryptPasswordEncoder;
@@ -23,13 +21,10 @@ public class UserRepositoryManager {
           return userStore.create(user);
      }
 
-     // The user with this username, if the password is right and the account is enabled.
-     public Optional<ApplicationUser> authenticate(String username, String password){
-          if (username == null || password == null) {
-               return Optional.empty();
-          }
-          return userStore.findByUsername(username)
-                  .filter(ApplicationUser::isEnabled)
-                  .filter(user -> bCryptPasswordEncoder.matches(password, user.getPassword()));
+     // True if an enabled user has this username and password.
+     public boolean passwordMatches(String username, String password){
+          return password != null && userStore.findByUsername(username)
+                  .filter(user -> user.isEnabled() && bCryptPasswordEncoder.matches(password, user.getPassword()))
+                  .isPresent();
      }
 }

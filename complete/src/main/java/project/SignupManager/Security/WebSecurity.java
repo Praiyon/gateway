@@ -25,14 +25,12 @@ import static project.SignupManager.Security.SecurityConstants.*;
 @EnableWebSecurity
 public class WebSecurity {
 
-     // Signs the JWTs issued by LoginController and verifies them on every other request.
+     // Verifies the JWTs that LoginController issues, which are signed with jwt.secret.
      @Bean
-     SecretKey jwtKey(@Value("${jwt.secret}") String jwtSecret) {
-          return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-     }
+     SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                             @Value("${jwt.secret}") String jwtSecret) throws Exception {
+          SecretKey jwtKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
 
-     @Bean
-     SecurityFilterChain securityFilterChain(HttpSecurity http, SecretKey jwtKey) throws Exception {
           http.cors(Customizer.withDefaults())
                   .csrf(csrf -> csrf.disable())
                   .authorizeHttpRequests(auth -> auth
